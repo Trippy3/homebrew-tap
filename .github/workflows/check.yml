@@ -27,7 +27,8 @@ jobs:
           tap=$(brew --repository)/Library/Taps/trippy3/homebrew-tap
           mkdir -p "$(dirname "$tap")"
           cp -R "$PWD" "$tap"
-      - run: brew style trippy3/tap
+      # Of the cask alone: for shell scripts, Homebrew has rules of its own.
+      - run: brew style --cask trippy3/tap/neuedit
       - run: brew audit --cask --online trippy3/tap/neuedit
         env:
           HOMEBREW_GITHUB_API_TOKEN: ${{ github.token }}
