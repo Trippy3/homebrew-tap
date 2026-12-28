@@ -18,6 +18,7 @@ jobs:
     timeout-minutes: 20
     env:
       HOMEBREW_NO_AUTOREMOVE: 1
+      HOMEBREW_NO_AUTO_UPDATE: 1 # It would put another version of the tap in its place.
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
@@ -27,8 +28,13 @@ jobs:
           tap=$(brew --repository)/Library/Taps/trippy3/homebrew-tap
           mkdir -p "$(dirname "$tap")"
           cp -R "$PWD" "$tap"
-      - run: brew style trippy3/tap
-      - run: brew audit --cask --online trippy3/tap/neuedit
+      # Of the cask alone: for shell scripts, Homebrew has rules of its own.
+      - run: brew style --cask trippy3/tap/neuedit
+      # Before the cask is trusted, as on the Mac of someone who installs it.
+      - run: tools/try_cask.sh
+      # Homebrew forgets a cask that was removed, and reads none that it does not trust.
+      - run: |
+          brew trust --cask trippy3/tap/neuedit
+          brew audit --cask --online trippy3/tap/neuedit
         env:
           HOMEBREW_GITHUB_API_TOKEN: ${{ github.token }}
-      - run: tools/try_cask.sh
