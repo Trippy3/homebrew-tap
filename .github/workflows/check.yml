@@ -1,19 +1,40 @@
 name: Check
 
+# Not again after the merge: that would ask for the same Macs for the same cask.
 on:
   pull_request:
-  push:
-    branches: [main]
+  workflow_dispatch:
 
 permissions:
   contents: read
 
 jobs:
+  # A new version of Neu Edit was tried on every macOS before its release: installing it on one is
+  # enough. For any other change, and whenever it cannot be told, all of them.
+  systems:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    outputs:
+      runners: ${{ steps.systems.outputs.runners }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+          fetch-depth: 2 # With what the pull request is merged into.
+      - id: systems
+        run: |
+          runners='["macos-15", "macos-26", "xcode-27"]'
+          if [ "$GITHUB_EVENT_NAME" = pull_request ] && tools/only_version.sh HEAD^1; then
+            runners='["macos-26"]'
+          fi
+          echo "runners=$runners" | tee -a "$GITHUB_OUTPUT"
+
   cask:
+    needs: systems
     strategy:
       fail-fast: false
       matrix:
-        runner: [macos-15, macos-26, xcode-27]
+        runner: ${{ fromJSON(needs.systems.outputs.runners) }}
     runs-on: ${{ matrix.runner }}
     timeout-minutes: 20
     env:
@@ -38,3 +59,17 @@ jobs:
           brew audit --cask --online trippy3/tap/neuedit
         env:
           HOMEBREW_GITHUB_API_TOKEN: ${{ github.token }}
+
+  # The one check that `main` asks for, by its name: which Macs there are differs.
+  checked:
+    name: cask-check
+    needs: [systems, cask]
+    if: always()
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    steps:
+      - env:
+          RESULTS: ${{ needs.systems.result }} ${{ needs.cask.result }}
+        run: |
+          echo "$RESULTS"
+          [ "$RESULTS" = "success success" ]
