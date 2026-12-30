@@ -4,6 +4,10 @@ name: Check
 on:
   pull_request:
   workflow_dispatch:
+    inputs:
+      before:
+        description: A commit whose cask is installed first and then updated, on one Mac
+        default: ""
 
 permissions:
   contents: read
@@ -22,9 +26,11 @@ jobs:
           persist-credentials: false
           fetch-depth: 2 # With what the pull request is merged into.
       - id: systems
+        env:
+          BEFORE: ${{ inputs.before }}
         run: |
           runners='["macos-15", "macos-26", "xcode-27"]'
-          if [ "$GITHUB_EVENT_NAME" = pull_request ] && tools/only_version.sh HEAD^1; then
+          if [ -n "$BEFORE" ] || { [ "$GITHUB_EVENT_NAME" = pull_request ] && tools/only_version.sh HEAD^1; }; then
             runners='["macos-26"]'
           fi
           echo "runners=$runners" | tee -a "$GITHUB_OUTPUT"
@@ -44,6 +50,7 @@ jobs:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           persist-credentials: false
+          fetch-depth: 2 # With what the pull request is merged into.
       - name: Put this version of the tap in its place
         run: |
           tap=$(brew --repository)/Library/Taps/trippy3/homebrew-tap
@@ -52,7 +59,20 @@ jobs:
       # Of the cask alone: for shell scripts, Homebrew has rules of its own.
       - run: brew style --cask trippy3/tap/neuedit
       # Before the cask is trusted, as on the Mac of someone who installs it.
-      - run: tools/try_cask.sh
+      - env:
+          BEFORE: ${{ inputs.before }}
+        run: |
+          old=
+          if [ "$GITHUB_EVENT_NAME" = pull_request ]; then
+            BEFORE=$(git rev-parse HEAD^1)
+          elif [ -n "$BEFORE" ]; then
+            git fetch --depth 1 origin -- "$BEFORE"
+          fi
+          if [ -n "$BEFORE" ]; then
+            old=$RUNNER_TEMP/before.rb
+            git show "$BEFORE:Casks/neuedit.rb" > "$old"
+          fi
+          tools/try_cask.sh "$old"
       # Homebrew forgets a cask that was removed, and reads none that it does not trust.
       - run: |
           brew trust --cask trippy3/tap/neuedit
