@@ -1,6 +1,6 @@
 cask "neuedit" do
-  version "0.4.0"
-  sha256 "57f7edfbfea4da8557ad9c30c3823bf8483b0d6c2c87fc81081a829a84637bf1"
+  version "0.5.0"
+  sha256 "683eb70641883d0a6943465d9e71de290b967ae1936b7f1e4827d6320f3b136a"
 
   url "https://github.com/Trippy3/neuedit/releases/download/v#{version}/NeuEdit-#{version}-macos-arm64.dmg"
   name "Neu Edit"
